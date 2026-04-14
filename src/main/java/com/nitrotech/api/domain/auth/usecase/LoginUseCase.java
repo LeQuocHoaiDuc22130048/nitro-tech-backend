@@ -10,6 +10,8 @@ import com.nitrotech.api.domain.auth.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class LoginUseCase {
 
@@ -38,7 +40,8 @@ public class LoginUseCase {
             throw new AccountNotActiveException(credential.status());
         }
 
-        String accessToken = tokenProvider.generate(credential.email());
+        List<String> permissions = userRepository.findPermissionSlugsByUserId(credential.id());
+        String accessToken = tokenProvider.generateWithRoles(credential.email(), permissions);
         String refreshToken = refreshTokenRepository.create(credential.id(), 30);
         AuthResult.UserData user = new AuthResult.UserData(credential.id(), credential.name(), credential.email());
 

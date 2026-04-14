@@ -5,18 +5,22 @@ import com.nitrotech.api.domain.auth.dto.UserProfileData;
 import com.nitrotech.api.domain.auth.repository.UserRepository;
 import com.nitrotech.api.infrastructure.persistence.entity.UserEntity;
 import com.nitrotech.api.shared.exception.NotFoundException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public class UserRepositoryImpl implements UserRepository {
 
     private final UserJpaRepository jpa;
+    private final JdbcClient jdbcClient;
 
-    public UserRepositoryImpl(UserJpaRepository jpa) {
+    public UserRepositoryImpl(UserJpaRepository jpa, JdbcClient jdbcClient) {
         this.jpa = jpa;
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
@@ -30,7 +34,6 @@ public class UserRepositoryImpl implements UserRepository {
         entity.setName(name);
         entity.setEmail(email);
         entity.setPassword(hashedPassword);
-        // status defaults to inactive — activated after email verification
         UserEntity saved = jpa.save(entity);
         return new AuthResult.UserData(saved.getId(), saved.getName(), saved.getEmail());
     }
@@ -81,6 +84,21 @@ public class UserRepositoryImpl implements UserRepository {
         entity.setStatus(UserEntity.Status.active);
         entity.setUpdatedAt(LocalDateTime.now());
         jpa.save(entity);
+    }
+
+    @Override
+    public List<String> findPermissionSlugsByUserId(Long userId) {
+        return jdbcClient.sql("""
+                SELECT DISTINCT p.slug
+                FROM permissions p
+                JOIN role_permissions rp ON rp.permission_id = p.id
+                JOIN user_roles ur ON ur.role_id = rp.role_id
+                WHERE ur.user_id = :userId
+                  AND p.deleted_at IS NULL
+                """)
+                .param("userId", userId)
+                .query(String.class)
+                .list();
     }
 
     private UserProfileData toProfileData(UserEntity e) {

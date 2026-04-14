@@ -14,6 +14,7 @@ public interface UserRepository {
     UserProfileData updateProfile(Long id, String name, String phone, String avatar);
     void updatePassword(Long id, String hashedPassword);
     void activateUser(Long id);
+    java.util.List<String> findPermissionSlugsByUserId(Long userId);
 
     record UserCredential(Long id, String name, String email, String hashedPassword, String status) {}
 }
